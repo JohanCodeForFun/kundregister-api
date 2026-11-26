@@ -27,7 +27,7 @@ phases:
   build:
     on-failure: ABORT
     commands:
-      - docker build --build-arg COMMIT="$TAG" -t "$IMAGE" .
+      - docker build --platform linux/amd64 --build-arg COMMIT="$TAG" -t "$IMAGE" .
       - docker tag "$IMAGE" "$REG/$REPO:latest"
   post_build:
     commands:
