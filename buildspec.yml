@@ -2,7 +2,7 @@ version: 0.2
 phases:
   install:
     runtime-versions:
-    nodejs: 20
+      nodejs: 20
   pre_build:
     commands:
       - echo "Commit $CODEBUILD_RESOLVED_SOURCE_VERSION"
