@@ -3,6 +3,7 @@ const { Pool } = require("pg");
 const fs = require("fs");
 const YAML = require("yaml");
 const { version } = require("./package.json");
+const { SQSClient, SendMessageCommand } = require("@aws-sdk/client-sqs");
 
 // All konfiguration kommer utifrån. Inget här vet var koden kör.
 const PORT = Number(process.env.PORT ?? 3000);
@@ -15,9 +16,22 @@ const pool = new Pool({
     ssl: process.env.DB_SSL === "false" ? false : { rejectUnauthorized: false },
 });
 
+// Databasen startar om ibland. En vilande anslutning i poolen dör då med ett fel,
+// och utan den här raden kraschar hela processen (Node: unhandled 'error' event).
+pool.on("error", (err) => console.error("pool:", err.message));
+
+// Kön är konfiguration. Saknas QUEUE_URL skickas inget, så imagen kör även i compose utan kö.
+const sqs = new SQSClient({});
+const QUEUE_URL = process.env.QUEUE_URL;
+
 const app = express();
 app.use(express.json());
 
+// En rad per anrop till stdout: metod, sökväg, status. CloudWatch i ECS, docker logs lokalt.
+app.use((req, res, next) => {
+    res.on("finish", () => console.log(`${req.method} ${req.path} ${res.statusCode}`));
+    next();
+});
 
 // Ett id ur URL:en är alltid en sträng. Gör om det, och säg 400 om det inte går.
 function parseId(req, res) {
@@ -63,6 +77,20 @@ app.post("/customers", async (req, res) => {
         "INSERT INTO customers (name) VALUES ($1) RETURNING id, name, created_at",
         [name]
     );
+    // Spara först, skicka sedan. Samma meddelande som i vecka 43 LAB 2.
+    if (QUEUE_URL) {
+        await sqs.send(
+            new SendMessageCommand({
+                QueueUrl: QUEUE_URL,
+                MessageBody: JSON.stringify({
+                    type: "CustomerCreated",
+                    id: rows[0].id,
+                    name: rows[0].name,
+                    created_at: rows[0].created_at,
+                }),
+            })
+        );
+    }
     res.status(201).location(`/customers/${rows[0].id}`).json(rows[0]);
 });
 
