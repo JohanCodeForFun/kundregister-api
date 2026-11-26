@@ -5,6 +5,8 @@ const YAML = require("yaml");
 const { version } = require("./package.json");
 const { SQSClient, SendMessageCommand } = require("@aws-sdk/client-sqs");
 
+const trasig = ;
+
 // All konfiguration kommer utifrån. Inget här vet var koden kör.
 const PORT = Number(process.env.PORT ?? 3000);
 const pool = new Pool({
