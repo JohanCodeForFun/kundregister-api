@@ -1,51 +1,14 @@
 version: 0.2
 
-# Körs av CodeBuild vid varje push till main. Alla kommandon körs i samma skal,
-# så variabler från pre_build finns kvar i post_build.
-env:
-  variables:
-    REPO: v44-api
-    CLUSTER: v45-cluster
-    SERVICE: v45-api-service
-    FAMILY: v45-api
-    CONTAINER: api
-
 phases:
   install:
     runtime-versions:
       nodejs: 20
   pre_build:
-    on-failure: ABORT
     commands:
-      - TAG=$(echo "$CODEBUILD_RESOLVED_SOURCE_VERSION" | cut -c1-7)
-      - ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
-      - REG="$ACCOUNT.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com"
-      - IMAGE="$REG/$REPO:$TAG"
-      - echo "Bygger $IMAGE"
+      - echo "Commit $CODEBUILD_RESOLVED_SOURCE_VERSION"
       - node --check server.js
-      - aws ecr get-login-password | docker login --username AWS --password-stdin "$REG"
   build:
-    on-failure: ABORT
     commands:
-      - docker build --platform linux/amd64 -t "$IMAGE" .
-      - docker tag "$IMAGE" "$REG/$REPO:latest"
-  post_build:
-    commands:
-      - docker push "$IMAGE"
-      - docker push "$REG/$REPO:latest"
-      # Samma task definition som kör, men med den nya imagen. Allt annat (roller,
-      # miljövariabler, hemligheter) ligger kvar i AWS och följer med till nästa revision.
-      - |
-        aws ecs describe-task-definition --task-definition "$FAMILY" --query taskDefinition \
-          | jq --arg img "$IMAGE" --arg c "$CONTAINER" '
-              (.containerDefinitions[] | select(.name == $c) | .image) = $img
-              | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
-                    .compatibilities, .registeredAt, .registeredBy)' > taskdef.json
-      - NEW=$(aws ecs register-task-definition --cli-input-json file://taskdef.json --query taskDefinition.taskDefinitionArn --output text)
-      - echo "Ny revision $NEW"
-      - aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" --task-definition "$NEW" --query 'service.deployments[0].rolloutState' --output text
-      - aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
-      # Blev den nya revisionen den som kör? Annars rullade circuit breaker tillbaka.
-      - RUNNING=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" --query 'services[0].deployments[?status==`PRIMARY`].taskDefinition' --output text)
-      - test "$RUNNING" = "$NEW" || { echo "Utrullningen rullades tillbaka till $RUNNING"; exit 1; }
-      - echo "Klart, $NEW kör"
+      - docker build --platform linux/amd64 -t kundregister-api:test .
+      - docker image ls kundregister-api
