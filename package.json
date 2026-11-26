@@ -1,0 +1,14 @@
+{
+    "name": "kundregister-api",
+    "version": "1.0.0",
+    "description": "Kund-API från vecka 41, i en container från vecka 44",
+    "main": "server.js",
+    "scripts": {
+        "start": "node server.js"
+    },
+    "dependencies": {
+        "express": "^5.1.0",
+        "pg": "^8.16.0",
+        "yaml": "^2.8.0"
+    }
+}

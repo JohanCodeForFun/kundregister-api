@@ -1,0 +1,5 @@
+node_modules
+compose.yaml
+init
+.env
+.git
