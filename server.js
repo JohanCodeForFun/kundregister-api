@@ -45,7 +45,7 @@ function parseId(req, res) {
 
 // Svarar på "lever processen?", inte "mår databasen bra?". Varför: vecka 45.
 app.get("/health", (req, res) => {
-    res.json({ status: "nytt ok msg", version, commit: process.env.COMMIT });
+    res.json({ status: "nytt ok msg", version });
 });
 
 app.get("/customers", async (req, res) => {
